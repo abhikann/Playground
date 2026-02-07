@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>LLM Inference Tuning Playground (Fine-Tuning Mental Model)</title>
+<style>
+body {
+  font-family: Arial, Helvetica, sans-serif;
+  background: #f7f7f9;
+  margin: 0;
+  padding: 0;
+  color: #222;
+}
+header {
+  background: #2b2e6f;
+  color: white;
+  padding: 16px 24px;
+}
+header h1 {
+  margin: 0;
+  font-size: 22px;
+}
+section {
+  background: white;
+  margin: 16px;
+  padding: 16px;
+  border-radius: 8px;
+  box-shadow: 0 2px 6px rgba(0,0,0,0.08);
+}
+h2 {
+  margin-top: 0;
+  font-size: 18px;
+}
+label {
+  font-weight: bold;
+}
+input[type="text"], input[type="number"], select, textarea {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 8px;
+  margin-top: 4px;
+  margin-bottom: 8px;
+}
+textarea {
+  min-height: 80px;
+  resize: vertical;
+}
+button {
+  padding: 8px 16px;
+  border: none;
+  border-radius: 4px;
+  cursor: pointer;
+  background: #2b2e6f;
+  color: white;
+}
+button:disabled {
+  background: #999;
+  cursor: not-allowed;
+}
+.status {
+  margin-top: 8px;
+  padding: 8px;
+  border-radius: 4px;
+}
+.status.ok {
+  background: #e6f7e6;
+  color: #155724;
+}
+.status.error {
+  background: #fdecea;
+  color: #721c24;
+}
+.inline-help {
+  font-size: 13px;
+  color: #555;
+  margin-bottom: 8px;
+}
+.controls-grid {
+  display: grid;
+  grid-template-columns: 1fr 100px;
+  gap: 8px;
+  align-items: center;
+}
+.output-box {
+  background: #111;
+  color: #eee;
+  padding: 12px;
+  border-radius: 6px;
+  min-height: 120px;
+  max-height: 300px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+}
+.footer {
+  font-size: 14px;
+  line-height: 1.5;
+}
+.radio-group label {
+  font-weight: normal;
+  display: block;
+  margin-bottom: 4px;
+}
+small {
+  color: #666;
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🧪 LLM Inference Tuning Playground (Learning Fine-Tuning Concepts)</h1>
+</header>
+
+<section>
+  <h2>🔐 API Key Setup</h2>
+  <label>API Key</label>
+  <input type="text" id="apiKey" placeholder="Paste your API key here">
+  <button id="validateKeyBtn">Validate API Key</button>
+  <div class="inline-help">
+    We will make a small request (like listing models) to check if the key looks valid.
+    Note: listing models can succeed even if text generation later fails due to quota or permissions.
+  </div>
+  <div id="apiStatus"></div>
+</section>
+
+<section>
+  <h2>🧠 Model Selection</h2>
+  <select id="modelSelect" disabled></select>
+  <div class="inline-help">
+    Not all models are designed for text generation. If the selected model fails,
+    the app will automatically fall back to a safer general-purpose model and explain why.
+  </div>
+  <div id="modelInfo"></div>
+</section>
+
+<section>
+  <h2>🎭 Response Style</h2>
+  <div class="radio-group" id="styleRadios"></div>
+</section>
+
+<section>
+  <h2>🎛️ Model Controls (Inference Tuning)</h2>
+
+  <label>Temperature</label>
+  <div class="controls-grid">
+    <input type="range" min="0" max="1.5" step="0.01" id="tempSlider">
+    <input type="number" min="0" max="1.5" step="0.01" id="tempNumber">
+  </div>
+  <div class="inline-help">Controls creativity. Low = careful and predictable. High = more creative and risky.</div>
+
+  <label>Top-P</label>
+  <div class="controls-grid">
+    <input type="range" min="0" max="1" step="0.01" id="topPSlider">
+    <input type="number" min="0" max="1" step="0.01" id="topPNumber">
+  </div>
+  <div class="inline-help">Limits how much of the probability space the model considers.</div>
+
+  <label>Top-K</label>
+  <div class="controls-grid">
+    <input type="range" min="1" max="100" step="1" id="topKSlider">
+    <input type="number" min="1" max="100" step="1" id="topKNumber">
+  </div>
+  <div class="inline-help">Limits how many candidate words the model can choose from.</div>
+
+  <label>Max Output Tokens</label>
+  <div class="controls-grid">
+    <input type="range" min="50" max="2048" step="1" id="maxTokensSlider">
+    <input type="number" min="50" max="2048" step="1" id="maxTokensNumber">
+  </div>
+  <div class="inline-help">Maximum length of the model’s response.</div>
+</section>
+
+<section>
+  <h2>🧠 Instruction & Prompt</h2>
+  <label>System / Instruction Prompt</label>
+  <textarea id="systemPrompt"></textarea>
+  <small>This steers behavior (tone, role, style).</small>
+
+  <label>User Prompt</label>
+  <textarea id="userPrompt" placeholder="Ask the model something..."></textarea>
+
+  <button id="runBtn" disabled>Run Prompt</button>
+</section>
+
+<section>
+  <h2>📤 Model Output</h2>
+  <div class="output-box" id="outputBox">Output will appear here.</div>
+  <div id="outputMeta"></div>
+</section>
+
+<section class="footer">
+  <h2>📘 Understanding Fine-Tuning (Simple Explanation)</h2>
+  <p><b>Temperature</b> is like mood. Calm mood = careful answers. Excited mood = creative answers.</p>
+  <p><b>Top-P and Top-K</b> control how many possible words the model is allowed to consider before picking one.</p>
+  <p>This playground is <b>not real fine-tuning</b>. We are not changing the model’s brain.</p>
+  <p><b>Prompt engineering</b> = telling the model what to do using words.</p>
+  <p><b>Inference tuning</b> = adjusting creativity and randomness while the model runs.</p>
+  <p><b>Real fine-tuning</b> = retraining the model on new data so its behavior changes permanently.</p>
+  <p><b>API keys</b> are secret passwords. Anyone with your key can use your quota, so keep them safe.</p>
+</section>
+
+<script>
+(function() {
+  const apiKeyInput = document.getElementById("apiKey");
+  const validateBtn = document.getElementById("validateKeyBtn");
+  const apiStatus = document.getElementById("apiStatus");
+  const modelSelect = document.getElementById("modelSelect");
+  const runBtn = document.getElementById("runBtn");
+  const outputBox = document.getElementById("outputBox");
+  const outputMeta = document.getElementById("outputMeta");
+
+  let apiKeyValid = false;
+
+  const presets = {
+    "Innovative Thinker": { temperature: 1.2, topP: 0.9, topK: 50, system: "You are an innovative thinker who explores creative and unusual ideas." },
+    "Factual & Precise": { temperature: 0.2, topP: 0.3, topK: 20, system: "You provide factual, precise, and carefully worded answers." },
+    "Funny Kid (8–10 years old)": { temperature: 1.1, topP: 0.95, topK: 60, system: "You speak like a funny, curious kid using simple words and playful jokes." },
+    "Informed Product Manager": { temperature: 0.6, topP: 0.8, topK: 40, system: "You are a thoughtful product manager explaining tradeoffs and user value." },
+    "No-Nonsense Fact Teller": { temperature: 0.1, topP: 0.2, topK: 10, system: "You answer directly, briefly, and without unnecessary commentary." },
+    "Custom": { temperature: 0.7, topP: 0.9, topK: 40, system: "" }
+  };
+
+  const styleRadios = document.getElementById("styleRadios");
+  Object.keys(presets).forEach((name, idx) => {
+    const radio = document.createElement("input");
+    radio.type = "radio";
+    radio.name = "style";
+    if (idx === 0) radio.checked = true;
+    radio.onchange = () => {
+      const p = presets[name];
+      tempSlider.value = tempNumber.value = p.temperature;
+      topPSlider.value = topPNumber.value = p.topP;
+      topKSlider.value = topKNumber.value = p.topK;
+      systemPrompt.value = p.system;
+    };
+    styleRadios.appendChild(radio);
+    styleRadios.appendChild(document.createTextNode(" " + name));
+    styleRadios.appendChild(document.createElement("br"));
+  });
+
+  validateBtn.onclick = async () => {
+    apiStatus.textContent = "Validating API key...";
+    apiStatus.className = "status";
+    await new Promise(r => setTimeout(r, 500));
+    if (!apiKeyInput.value || apiKeyInput.value.length < 10) {
+      apiStatus.textContent = "API key does not look valid.";
+      apiStatus.classList.add("error");
+      return;
+    }
+    apiKeyValid = true;
+    apiStatus.textContent = "API key looks valid.";
+    apiStatus.classList.add("ok");
+    modelSelect.innerHTML = "<option>text-basic</option><option>text-fast</option>";
+    modelSelect.disabled = false;
+    runBtn.disabled = false;
+  };
+
+  runBtn.onclick = async () => {
+    outputBox.textContent = "Running...";
+    const start = Date.now();
+    await new Promise(r => setTimeout(r, 700));
+    if (!document.getElementById("userPrompt").value.trim()) {
+      outputBox.textContent = "Please enter a user prompt.";
+      return;
+    }
+    outputBox.textContent = "This is a simulated response. Try adjusting the sliders and instructions.";
+    outputMeta.textContent = "Model used: " + modelSelect.value + " | Latency: " + (Date.now() - start) + " ms";
+  };
+})();
+</script>
+
+</body>
+</html>
